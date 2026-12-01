@@ -605,7 +605,7 @@
   </div>
 
   <div id="footer">
-    <span class="version">Version 8.1</span>
+    <span class="version">Version 8.2</span>
     <span class="author">Author: Ha Q. Vu - A5 K36 THCS Giang Vo - Ha Noi - Viet Nam<span class="note">This is a research and experimental project, not a commercial product.</span></span>
   </div>
 </div>
@@ -3923,7 +3923,7 @@ function drawMinimap() {
   }
   ctx.globalAlpha = 1;
   const edge = (x, y) => [Math.max(mx + 5, Math.min(mx + S - 5, x)), Math.max(my + 5, Math.min(my + S - 5, y))];
-  { const [bx0, by0] = P(-BOUND, -BOUND), [bx1, by1] = P(BOUND, BOUND); ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 3; ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0); }
+  { const B = typeof mapBound === 'function' ? mapBound() : BOUND; const [bx0, by0] = P(-B, -B), [bx1, by1] = P(B, B); ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 3; ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0); }
   ctx.fillStyle = '#39ff6a';
   for (const g of (coop && coop.role === 'guest' ? grovesDraw : players.flatMap(q => q._groves || []))) { const [gx, gy] = P(g.x, g.y); ctx.beginPath(); ctx.arc(gx, gy, 3, 0, TAU); ctx.fill(); }
   for (const e of enemies) {
@@ -4339,7 +4339,7 @@ function updateBears(dt) {
 
 // ===== Leaderboard (world via Firebase, falls back to this device) =====
 const LB_URL = 'https://level-plus-b1948-default-rtdb.asia-southeast1.firebasedatabase.app';
-const GAME_VERSION = '8.1';
+const GAME_VERSION = '8.2';
 const pad2 = x => String(x).padStart(2, '0');
 const fmtDate = t => { if (!t) return ''; const d = new Date(t); return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
 const DEVICE = (() => {
@@ -6300,7 +6300,7 @@ function render() {
     const sp = sprites[e.type];
     if (x < -sp.size || y < -sp.size || x > W + sp.size || y > H + sp.size) continue;
     let bob = Math.sin(clock * 6 + e.wob) * 1.5;
-    if (e.leapT > 0) { const k = 1 - e.leapT / 0.9, hg = Math.sin(k * Math.PI) * 130; ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'; ctx.beginPath(); ctx.ellipse(x, y + e.r * 0.6, e.r * (1 - hg / 300), e.r * 0.4, 0, 0, TAU); ctx.fill(); bob -= hg; }
+    if (e.leapT > 0) { const ld = e.leapDur || 0.9, lh = e.leapH || 130, k = Math.max(0, Math.min(1, 1 - e.leapT / ld)), hg = Math.sin(k * Math.PI) * lh; ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'; ctx.beginPath(); ctx.ellipse(x, y + e.r * 0.6, Math.max(2, e.r * (1 - hg / 420)), Math.max(1, e.r * 0.4 * (1 - hg / 420)), 0, 0, TAU); ctx.fill(); bob -= hg; }
     if (e.charging > 0) {
       const prog = 1 - e.charging / 2, sc = 1 - 0.18 * prog;
       ctx.fillStyle = 'rgba(255, 140, 40, ' + (0.15 + 0.35 * prog) + ')';
@@ -6434,6 +6434,10 @@ function render() {
     let [x, y] = S2(me.x, me.y);
     if (me.leapAnim) {
       const k = Math.min(1, me.leapAnim.t / me.leapAnim.dur), hgt = Math.sin(k * Math.PI) * 90;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'; ctx.beginPath(); ctx.ellipse(x, y + PR * 0.6, PR * (1 - hgt / 220), PR * 0.4 * (1 - hgt / 220), 0, 0, TAU); ctx.fill();
+      y -= hgt;
+    } else if (me.rhinoMount && me.rhinoMount.phase === 'jump') {
+      const k = Math.min(1, me.rhinoMount.t / me.rhinoMount.jumpDur), hgt = Math.sin(k * Math.PI) * 95;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'; ctx.beginPath(); ctx.ellipse(x, y + PR * 0.6, PR * (1 - hgt / 220), PR * 0.4 * (1 - hgt / 220), 0, 0, TAU); ctx.fill();
       y -= hgt;
     }
@@ -7479,11 +7483,7 @@ function drawV79Entities(S2) {
       const [sx, sy] = S2(stg.x, stg.y);
       ctx.save();
       ctx.translate(sx, sy); ctx.rotate(stg.ang || 0);
-      ctx.shadowColor = '#7dffb2'; ctx.shadowBlur = 12;
-      ctx.fillStyle = '#a8ffbf'; ctx.strokeStyle = '#39ff6a'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(0, 0, 14, 8, 0, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(10, -4); ctx.lineTo(20, -11); ctx.moveTo(15, -8); ctx.lineTo(18, -14);
-      ctx.moveTo(10, 4); ctx.lineTo(20, 11); ctx.moveTo(15, 8); ctx.lineTo(18, 14); ctx.stroke();
+      // Replaced by 100% Golden Deer draw below
       ctx.restore();
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(sx - 16, sy - 20, 32, 4);
       ctx.fillStyle = '#7dffb2'; ctx.fillRect(sx - 16, sy - 20, 32 * Math.max(0, stg.hp / stg.maxHp), 4);
@@ -9146,14 +9146,18 @@ showClasses();
         }
       }
 
-      // Druid Golden Deer: outermost orbit around Druid
+      // Druid Golden Deer: outermost orbit when not charging an enemy
       if (me.cls === 'druid' && me._stags && me._stags.length) {
+        const hasTarget = nearestEnemy(me.x, me.y, 440);
         me._stags.forEach((st, idx) => {
-          if (st.state === 'idle' || !st.tgt || st.tgt.dead) {
+          if (!st.dead && (!hasTarget || st.chargeCd > 0)) {
             const a = clock * 1.15 + idx * (TAU / me._stags.length);
             const orbitR = 128; // Outermost ring (beyond wolves 50 & bears 48)
-            st.x += (me.x + Math.cos(a) * orbitR - st.x) * Math.min(1, dt * 6);
-            st.y += (me.y + Math.sin(a) * orbitR - st.y) * Math.min(1, dt * 6);
+            const tx = me.x + Math.cos(a) * orbitR, ty = me.y + Math.sin(a) * orbitR;
+            const dx = tx - st.x, dy = ty - st.y;
+            if (Math.hypot(dx, dy) > 2) st.ang = Math.atan2(dy, dx);
+            st.x += dx * Math.min(1, dt * 6);
+            st.y += dy * Math.min(1, dt * 6);
           }
         });
       }
@@ -9218,10 +9222,10 @@ showClasses();
   function drawNeonRhino(x, y, facing) {
     ctx.save();
     ctx.translate(x, y);
-    if (facing < 0) ctx.scale(-1, 1);
+    ctx.scale(facing < 0 ? -2.6 : 2.6, 2.6); // 3x bear size!
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.shadowColor = '#39ff6a'; ctx.shadowBlur = 16;
-    ctx.fillStyle = '#0e1b2a'; ctx.strokeStyle = '#39ff6a'; ctx.lineWidth = 2.6;
+    ctx.shadowColor = '#94a3b8'; ctx.shadowBlur = 14;
+    ctx.fillStyle = '#7c8491'; ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2.2;
     // Tail
     ctx.beginPath(); ctx.moveTo(-28, -4); ctx.quadraticCurveTo(-38, 2, -35, 12); ctx.stroke();
     // 4 sturdy legs (side view)
@@ -9267,38 +9271,33 @@ showClasses();
       ctx.setLineDash([]); ctx.restore();
     }
 
-    // Golden Deer (larger than bear)
+    // 100% Golden Deer (larger than bear, head rotates toward movement)
     for (const pl of players) {
       if (!pl._stags || pl.dead) continue;
       for (const st of pl._stags) {
+        if (st.dead) continue;
         const [sx, sy] = S2(st.x, st.y);
         ctx.save();
         ctx.translate(sx, sy);
+        ctx.rotate(st.ang || 0);
         ctx.shadowColor = '#ffd54a'; ctx.shadowBlur = 16;
         ctx.fillStyle = '#ffd54a'; ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.ellipse(0, 0, 22, 14, 0, 0, TAU); ctx.fill(); ctx.stroke();
+        // Golden body & head facing +X
+        ctx.beginPath(); ctx.ellipse(-2, 0, 22, 13, 0, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(17, 0, 9, 7, 0, 0, TAU); ctx.fill(); ctx.stroke();
         // Golden antlers
         ctx.beginPath();
-        ctx.moveTo(12, -8); ctx.lineTo(22, -22); ctx.moveTo(17, -15); ctx.lineTo(25, -14);
-        ctx.moveTo(12, 8); ctx.lineTo(22, 22); ctx.moveTo(17, 15); ctx.lineTo(25, 14);
+        ctx.moveTo(16, -5); ctx.lineTo(26, -19); ctx.moveTo(21, -12); ctx.lineTo(29, -11);
+        ctx.moveTo(16, 5); ctx.lineTo(26, 19); ctx.moveTo(21, 12); ctx.lineTo(29, 11);
         ctx.stroke();
         ctx.restore();
       }
     }
 
-    // Druid Neon Rhino Mount visual
-    if (me && me.rhinoMount && !me.dead) {
+    // Druid Gray Giant Rhino Mount visual (no green jump orb; player orb jumps directly)
+    if (me && me.rhinoMount && !me.dead && me.rhinoMount.phase === 'ride') {
       const [rx, ry] = S2(me.x, me.y);
-      if (me.rhinoMount.phase === 'jump') {
-        const k = me.rhinoMount.t / me.rhinoMount.jumpDur;
-        const arcY = Math.sin(k * Math.PI) * 58;
-        ctx.save();
-        ctx.strokeStyle = '#39ff6a'; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(rx, ry - arcY, PR + 6, 0, TAU); ctx.stroke();
-        ctx.restore();
-      } else {
-        drawNeonRhino(rx, ry + 8, (me.vx || 1) >= 0 ? 1 : -1);
-      }
+      drawNeonRhino(rx, ry + 14, (me.vx || 1) >= 0 ? 1 : -1);
     }
 
     // Story Mission Objective Marker (collect / rescue / reach)
@@ -9332,10 +9331,7 @@ showClasses();
     text: 'A Mythic Pet! / 1 Pet Thần Thoại!',
     give: () => { givePet(makePet(6), 'Gift'); }
   };
-  CODES.PETMYTHIC = {
-    text: 'A Mythic Pet + 1,000 stars! / 1 Pet Thần Thoại + 1.000 sao!',
-    give: () => { givePet(makePet(6), 'Gift'); addStars(1000); }
-  };
+  // PETMYTHIC already defined in Pet Shop codes
   CODES.MYTHICCOMPANION = {
     text: 'A Mythic Pet Lv 3! / 1 Pet Thần Thoại Lv 3!',
     give: () => { givePet(makePet(6, null, 3), 'Gift'); }
@@ -9398,6 +9394,148 @@ showClasses();
           }
         }
       }
+    }
+  };
+})();
+
+
+
+// ============================================================================
+// VERSION 8.2 UPDATE
+// - Fixed duplicate PETMYTHIC code & added unique Mythic Pet codes
+// - Added 12 new Pet species (damage, armor, attack speed, HP, regen, speed, XP)
+// - Buff-only class balance (Paladin always keeps lowest damage)
+// - Golden Deer: 100% golden, attacks normally, head rotates toward movement
+// - Gray Giant Rhino (3x bear size, huge ram hitbox, real player jump arc, no green orb, higher & farther enemy launch)
+// - Larger Playground map (2x bounds = 8000)
+// - Story stage names dynamically match each stage's mission
+// ============================================================================
+(function initV82() {
+  // 1. Unique Mythic Pet Gift Codes (no duplicates)
+  CODES.MYTHICSTAR = {
+    text: 'A Mythic Pet + 1,000 stars! / 1 Pet Thần Thoại + 1.000 sao!',
+    give: () => { givePet(makePet(6), 'Gift'); addStars(1000); }
+  };
+  CODES.MYTHICBEAST = {
+    text: 'A Mythic Pet Lv 2! / 1 Pet Thần Thoại Lv 2!',
+    give: () => { givePet(makePet(6, null, 2), 'Gift'); }
+  };
+  CODES.MYTHICPACK = {
+    text: '2 Mythic Pets! / 2 Pet Thần Thoại!',
+    give: () => { givePet(makePet(6), 'Gift'); givePet(makePet(6), 'Gift'); }
+  };
+
+  // 2. New Pet Species across Tiers 1-6 (Damage, Armor, Attack Speed, HP, Regen, Speed, XP)
+  const NEW_PETS = {
+    ember_imp:      { tier: 1, name: 'Ember Imp',       vi: 'Quỷ Lửa Nhỏ',       shape: 'pup',     color: '#ff6b4a', stats: { dmg: 4 } },
+    pebble_shell:   { tier: 1, name: 'Pebble Shell',    vi: 'Ốc Đá Giáp',        shape: 'turtle',  color: '#94a3b8', stats: { armor: 1.0, hp: 3 } },
+    blade_mantis:   { tier: 2, name: 'Blade Mantis',    vi: 'Bọ Ngựa Kiếm',      shape: 'beetle',  color: '#4ade80', stats: { dmg: 8, as: 4 } },
+    aegis_cub:      { tier: 2, name: 'Aegis Cub',       vi: 'Gấu Khiên Nhỏ',     shape: 'golem',   color: '#60a5fa', stats: { armor: 1.4, hp: 7 } },
+    crimson_hound:  { tier: 3, name: 'Crimson Hound',   vi: 'Sói Huyết',         shape: 'fox',     color: '#f43f5e', stats: { dmg: 12, speed: 5 } },
+    titan_beetle:   { tier: 3, name: 'Titan Beetle',    vi: 'Bọ Khổng Lồ',       shape: 'crab',    color: '#38bdf8', stats: { armor: 2.5, hp: 10 } },
+    storm_lynx:     { tier: 4, name: 'Storm Lynx',      vi: 'Linh Miêu Sét',     shape: 'cat',     color: '#a78bfa', stats: { dmg: 15, as: 10, speed: 6 } },
+    bastion_core:   { tier: 4, name: 'Bastion Core',    vi: 'Lõi Thành Trì',     shape: 'golem',   color: '#c084fc', stats: { armor: 3.4, hp: 18, regen: 1.2 } },
+    abyss_drake:    { tier: 5, name: 'Abyss Drake',     vi: 'Rồng Vực Sâu',      shape: 'dragon',  color: '#fb923c', stats: { dmg: 26, as: 10 } },
+    iron_behemoth:  { tier: 5, name: 'Iron Behemoth',   vi: 'Quái Thú Thép',     shape: 'crab',    color: '#fbbf24', stats: { armor: 4.8, hp: 26, regen: 1.8 } },
+    crimson_valkyr: { tier: 6, name: 'Crimson Valkyr',  vi: 'Chiến Thần Đỏ',     shape: 'seraph',  color: '#ff2a55', stats: { dmg: 38, as: 18, speed: 10 } },
+    obsidian_titan: { tier: 6, name: 'Obsidian Titan',  vi: 'Titan Hắc Diện',    shape: 'golem',   color: '#e11d48', stats: { armor: 7.0, hp: 40, dmg: 18 } }
+  };
+  for (const [k, v] of Object.entries(NEW_PETS)) {
+    if (!PET_SPECIES[k]) {
+      PET_SPECIES[k] = v;
+      if (PET_SPECIES_BY_TIER[v.tier] && !PET_SPECIES_BY_TIER[v.tier].includes(k)) {
+        PET_SPECIES_BY_TIER[v.tier].push(k);
+      }
+    }
+  }
+
+  // 3. Buff-only Class Balance (Paladin stays lowest damage)
+  CLASS_DMG.hunter  = Math.max(CLASS_DMG.hunter,  3.35);
+  CLASS_DMG.warrior = Math.max(CLASS_DMG.warrior, 17.2);
+  CLASS_DMG.fallen  = Math.max(CLASS_DMG.fallen,  13.2);
+  CLASS_DMG.druid   = Math.max(CLASS_DMG.druid,   2.25);
+
+  // 4. Dynamic Story Stage Names matching each stage's mission
+  const MISSION_TITLES = {
+    defeat:  { en: 'Demon Purge',    vi: 'Quét Sạch Quỷ' },
+    collect: { en: 'Relic Hunt',     vi: 'Thu Thập Thánh Vật' },
+    rescue:  { en: 'Villager Rescue', vi: 'Giải Cứu Dân Làng' },
+    reach:   { en: 'Portal Escape',  vi: 'Đến Cổng Dịch Chuyển' }
+  };
+  STORY_STAGES.forEach(st => {
+    const w = st.world, s = st.stageInWorld;
+    const wName = WORLDS[w] ? WORLDS[w].name : ('World ' + (w + 1));
+    let mName = (MISSION_TITLES[st.mission] || MISSION_TITLES.defeat).en;
+    if (st.bossType === 'king') mName = "Demon King's Throne";
+    else if (st.bossType === 'champ') mName = "Hell Champion's Crucible";
+    else if (st.bossType === 'boss') mName = 'Boss Showdown';
+    st.missionNameEn = mName;
+    st.missionNameVi = st.bossType === 'king' ? 'Ngai Vàng Vua Quỷ'
+      : st.bossType === 'champ' ? 'Lò Luyện HELL Champion'
+      : st.bossType === 'boss' ? 'Quyết Chiến Trùm'
+      : (MISSION_TITLES[st.mission] || MISSION_TITLES.defeat).vi;
+    st.title = `${w + 1}-${s}: ${mName} (${wName})`;
+  });
+
+  // 5. Larger Playground Map (BOUND = 8000 in Playground, 4000 in normal modes)
+  window.mapBound = () => (pg && pg.on) ? 8000 : 4000;
+  clampXY = (x, y, m) => {
+    const B = mapBound();
+    return [Math.max(-B + m, Math.min(B - m, x)), Math.max(-B + m, Math.min(B - m, y))];
+  };
+  clampObj = (o, r) => {
+    const B = mapBound();
+    if (o.x < -B + r) o.x = -B + r;
+    if (o.x > B - r) o.x = B - r;
+    if (o.y < -B + r) o.y = -B + r;
+    if (o.y > B - r) o.y = B - r;
+  };
+  drawBorder = function(S2) {
+    const B = mapBound();
+    const [x0, y0] = S2(-B, -B), [x1, y1] = S2(B, B);
+    if (x0 > -20 && x0 < W + 20 || x1 > -20 && x1 < W + 20 || y0 > -20 && y0 < H + 20 || y1 > -20 && y1 < H + 20) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(60, 0, 8, 0.55)';
+      if (x0 > 0) ctx.fillRect(0, 0, x0, H);
+      if (x1 < W) ctx.fillRect(x1, 0, W - x1, H);
+      if (y0 > 0) ctx.fillRect(Math.max(0, x0), 0, Math.min(W, x1) - Math.max(0, x0), y0);
+      if (y1 < H) ctx.fillRect(Math.max(0, x0), y1, Math.min(W, x1) - Math.max(0, x0), H - y1);
+      ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 14; ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 24;
+      ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.restore();
+    }
+  };
+
+  // 6. Giant Gray Rhino (3x bear size, huge hitbox, farther & higher enemy launch) + Golden Deer orientation
+  const _origTickV81 = tickV79EnemiesAndPets;
+  tickV79EnemiesAndPets = function(dt) {
+    _origTickV81(dt);
+    if (me && !me.dead && me.rhinoMount && me.rhinoMount.phase === 'ride') {
+      const rm = me.rhinoMount;
+      // Huge hitbox matching 3x bear size (~115px radius)
+      for (const e of enemiesNear(me.x, me.y, 115)) {
+        if (e.dead || e.pvp || (rm.hitMap.get(e.id) || 0) > time) continue;
+        rm.hitMap.set(e.id, time + 0.55);
+        const rx = me.x - e.x, ry = me.y - e.y, rd = Math.hypot(rx, ry) || 1;
+        // Launch much farther (290px) and higher (leapH = 240)
+        const [tx, ty] = clampXY(me.x + (rx / rd) * 290, me.y + (ry / rd) * 290, 40);
+        e.leapT = 0.78; e.leapDur = 0.78; e.leapH = 240;
+        e.lsx = e.x; e.lsy = e.y; e.ltx = tx; e.lty = ty;
+        const stunDur = Math.min(1.6, 0.45 + 0.14 * rm.lv);
+        damageEnemy(e, me.w.dmg * (1.8 + 0.35 * rm.lv), 0, 0, stunDur);
+        Sound.sfx('slam');
+      }
+    }
+    // Ensure Golden Deer smoothly faces its movement direction when orbiting
+    if (me && !me.dead && me.cls === 'druid' && me._stags && me._stags.length) {
+      me._stags.forEach((st, idx) => {
+        if (st.dead) return;
+        const ox = st._px !== undefined ? st._px : st.x;
+        const oy = st._py !== undefined ? st._py : st.y;
+        const mvx = st.x - ox, mvy = st.y - oy;
+        if (Math.hypot(mvx, mvy) > 0.3) st.ang = Math.atan2(mvy, mvx);
+        st._px = st.x; st._py = st.y;
+      });
     }
   };
 })();
