@@ -605,7 +605,7 @@
   </div>
 
   <div id="footer">
-    <span class="version">Version 8.4</span>
+    <span class="version">Version 8.5</span>
     <span class="author">Author: Ha Q. Vu - A5 K36 THCS Giang Vo - Ha Noi - Viet Nam<span class="note">This is a research and experimental project, not a commercial product.</span></span>
   </div>
 </div>
@@ -4338,7 +4338,7 @@ function updateBears(dt) {
 
 // ===== Leaderboard (world via Firebase, falls back to this device) =====
 const LB_URL = 'https://level-plus-b1948-default-rtdb.asia-southeast1.firebasedatabase.app';
-const GAME_VERSION = '8.4';
+const GAME_VERSION = '8.5';
 const pad2 = x => String(x).padStart(2, '0');
 const fmtDate = t => { if (!t) return ''; const d = new Date(t); return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
 const DEVICE = (() => {
@@ -10223,6 +10223,308 @@ showClasses();
       }
       ctx.restore();
     }
+  };
+})();
+
+
+
+// ============================================================================
+// VERSION 8.5 UPDATE
+// - Specific, concrete Story main missions under stage names (1-1, 3-2, ...):
+//   e.g. who to rescue, reach the portal, collect specific relic, defeat boss
+// - True mid-stage Story save & resume: keeps exact stage, phase, kills,
+//   objective progress, Strange Realm state, level, skills, HP & position
+// ============================================================================
+(function initV85() {
+  const STORY_RUN_KEY = 'abyssPlusStoryRun';
+
+  // 1. SPECIFIC CONCRETE MISSION NAMES FOR EVERY STORY STAGE
+  const RESCUE_TARGETS = [
+    { vi: 'Giải cứu Dân Làng', en: 'Rescue the Villager' },
+    { vi: 'Giải cứu Trinh Sát Hoàng Gia', en: 'Rescue the Royal Scout' },
+    { vi: 'Giải cứu Thợ Rèn Neon', en: 'Rescue the Neon Blacksmith' },
+    { vi: 'Giải cứu Pháp Sư Ánh Sáng', en: 'Rescue the Light Mage' },
+    { vi: 'Giải cứu Thương Nhân', en: 'Rescue the Merchant' },
+    { vi: 'Giải cứu Hộ Vệ Bị Thương', en: 'Rescue the Wounded Guard' },
+    { vi: 'Giải cứu Tù Nhân Vực Thẳm', en: 'Rescue the Abyss Prisoner' },
+    { vi: 'Giải cứu Nhà Hiền Triết', en: 'Rescue the Sage' }
+  ];
+  const COLLECT_TARGETS = [
+    { vi: 'Thu thập Thánh Vật Neon', en: 'Collect the Neon Relic' },
+    { vi: 'Thu thập Lõi Pha Lê', en: 'Collect the Crystal Core' },
+    { vi: 'Thu thập Mảnh Cổ Ngữ', en: 'Collect the Ancient Rune' },
+    { vi: 'Thu thập Ấn Ký Hoàng Gia', en: 'Collect the Royal Seal' }
+  ];
+
+  STORY_STAGES.forEach((st, idx) => {
+    const w = st.world, s = st.stageInWorld;
+    const wName = WORLDS[w] ? WORLDS[w].name : ('World ' + (w + 1));
+    if (st.bossType === 'king') {
+      st.missionNameVi = 'Hạ gục Vua Quỷ';
+      st.missionNameEn = 'Defeat the Demon King';
+    } else if (st.bossType === 'champ') {
+      st.missionNameVi = 'Hạ gục HELL Champion';
+      st.missionNameEn = 'Defeat HELL Champion';
+    } else if (st.bossType === 'boss') {
+      st.missionNameVi = 'Hạ gục Trùm Vực Thẳm';
+      st.missionNameEn = 'Defeat the Abyss Boss';
+    } else if (st.mission === 'rescue') {
+      const t = RESCUE_TARGETS[idx % RESCUE_TARGETS.length];
+      st.missionNameVi = t.vi;
+      st.missionNameEn = t.en;
+    } else if (st.mission === 'reach') {
+      st.missionNameVi = 'Đến Cổng Dịch Chuyển';
+      st.missionNameEn = 'Reach the Portal';
+    } else if (st.mission === 'collect') {
+      const t = COLLECT_TARGETS[idx % COLLECT_TARGETS.length];
+      st.missionNameVi = t.vi;
+      st.missionNameEn = t.en;
+    } else {
+      st.missionNameVi = `Tiêu diệt ${st.goalKills} quái`;
+      st.missionNameEn = `Defeat ${st.goalKills} demons`;
+    }
+    st.title = `${w + 1}-${s}: ${st.missionNameEn} (${wName})`;
+  });
+
+  // 2. MID-STAGE STORY SAVE / LOAD / CLEAR / RESUME
+  function saveStoryRun() {
+    if (!storyMode || !storyMode.active || storyMode.completed || !me || me.dead || coop || pg.on) return;
+    if (!(state === S.PLAYING || state === S.PAUSED || state === S.LEVELUP)) return;
+    const bossDead = !!(storyMode.bossSpawned && (!storyMode.bossEntity || storyMode.bossEntity.dead));
+    const aliveMobs = enemies.filter(e => !e.dead && !ETYPES[e.type].ore && !ETYPES[e.type].still).length;
+    const d = {
+      v: 1,
+      stageId: storyMode.stageId,
+      cls: me.cls,
+      picks: Array.isArray(me.pickLog) ? me.pickLog.slice() : [],
+      lvl: me.lvl,
+      xp: me.xp,
+      xpNext: me.xpNext,
+      pending: me.pending || 0,
+      hpR: me.hp / (me.maxHp || 1),
+      x: Math.round(me.x),
+      y: Math.round(me.y),
+      time,
+      kills,
+      killsAtStart: storyMode.killsAtStart || 0,
+      bossSpawned: !!storyMode.bossSpawned,
+      bossDead,
+      mission: storyMode.mission || 'defeat',
+      objDone: !!storyMode.objDone,
+      objX: Math.round(storyMode.objX || 0),
+      objY: Math.round(storyMode.objY || 0),
+      rescueT: storyMode.rescueT || 0,
+      mapCfg: storyMode.mapCfg || null,
+      savedMapCfg: storyMode.savedMapCfg || null,
+      inPortalRealm: !!storyMode.inPortalRealm,
+      portalExitOpen: !!storyMode.portalExitOpen,
+      exitX: Math.round(storyMode.exitX || 0),
+      exitY: Math.round(storyMode.exitY || -240),
+      portalMobsLeft: storyMode.inPortalRealm ? aliveMobs : 0,
+      unlockIdx,
+      seen: [...seenTypes],
+      at: Date.now()
+    };
+    try { localStorage.setItem(STORY_RUN_KEY, JSON.stringify(d)); } catch (e) {}
+    storyProg.savedStage = storyMode.stageId;
+    storyProg.savedCls = me.cls;
+    saveStoryProg();
+  }
+
+  function loadStoryRun() {
+    try {
+      const d = JSON.parse(localStorage.getItem(STORY_RUN_KEY) || 'null');
+      return d && d.v === 1 && d.stageId >= 1 && CLASSES[d.cls] && Array.isArray(d.picks) ? d : null;
+    } catch (e) { return null; }
+  }
+
+  function clearStoryRun() {
+    try { localStorage.removeItem(STORY_RUN_KEY); } catch (e) {}
+  }
+
+  function resumeStoryRun() {
+    const d = loadStoryRun();
+    if (!d) {
+      const sid = storyProg.savedStage || 1;
+      launchStoryStage(sid, sid === 1 && !storyProg.seenPrologue);
+      return;
+    }
+    const st = STORY_STAGES.find(x => x.id === d.stageId) || STORY_STAGES[0];
+    selClass = d.cls;
+    showClasses();
+    setWorld(st.world);
+    startGame();
+
+    // Restore player skills, level, XP, HP, position
+    for (const id of d.picks) {
+      const u = cardOf(id);
+      if (!u) continue;
+      u.apply(me);
+      if (u.max) me.ups[id] = (me.ups[id] || 0) + 1;
+      me.pickLog.push(id);
+    }
+    me.lvl = d.lvl || 1;
+    me.xp = d.xp || 0;
+    me.xpNext = d.xpNext || xpFor(me.lvl);
+    me.pending = d.pending || 0;
+    me.hp = Math.max(1, me.maxHp * Math.min(1, d.hpR || 1));
+    me.x = d.x || 0;
+    me.y = d.y || 0;
+    time = d.time || 0;
+    kills = d.kills || 0;
+
+    // Restore enemy unlock pool without re-showing intros
+    const wu = WUNLOCK();
+    unlockIdx = Math.max(d.unlockIdx || 0, Math.min(wu.length, Math.floor((st.id - 1) * 1.5) + 1));
+    seenTypes = new Set(d.seen || ['imp']);
+    for (let i = 0; i < unlockIdx; i++) seenTypes.add(wu[i][0]);
+
+    // Restore exact Story phase & objective state
+    storyMode = {
+      active: true,
+      stageId: st.id,
+      killsAtStart: d.killsAtStart || 0,
+      bossSpawned: !!d.bossSpawned,
+      bossEntity: null,
+      completed: false,
+      score: 0,
+      mission: d.mission || st.mission || 'defeat',
+      objDone: !!d.objDone,
+      objX: d.objX || 0,
+      objY: d.objY || 0,
+      rescueT: d.rescueT || 0,
+      mapCfg: d.mapCfg || st.mapCfg,
+      savedMapCfg: d.savedMapCfg || st.mapCfg,
+      inPortalRealm: !!d.inPortalRealm,
+      portalExitOpen: !!d.portalExitOpen,
+      exitX: d.exitX || 0,
+      exitY: d.exitY || -240,
+      portalMobsLeft: d.portalMobsLeft || 0
+    };
+
+    // If boss was already spawned and still alive, respawn it
+    if (st.bossType && storyMode.bossSpawned && !d.bossDead) {
+      storyMode.bossEntity = spawnEnemy(st.bossType);
+    }
+    // If inside Strange Realm and exit not open yet, respawn remaining realm demons
+    if (storyMode.inPortalRealm && !storyMode.portalExitOpen) {
+      const rem = Math.max(1, d.portalMobsLeft || 6);
+      for (let i = 0; i < rem; i++) {
+        const a = (i / rem) * TAU + rand(-0.15, 0.15);
+        const dist = rand(240, 480);
+        spawnAt(pickType(), Math.cos(a) * dist, Math.sin(a) * dist);
+      }
+    }
+
+    const mLabel = curLang === 'vi' ? st.missionNameVi : st.missionNameEn;
+    banner = {
+      text: `${curLang === 'vi' ? 'TIẾP TỤC' : 'RESUMED'} · ${st.world + 1}-${st.stageInWorld}`,
+      sub: `${mLabel} · Lv ${me.lvl}`,
+      life: 2.8
+    };
+    updateHUD(true);
+  }
+
+  // Hook saveRun to save Story mid-stage progress instead of overwriting Survival run
+  const _origSaveRunV85 = saveRun;
+  saveRun = function() {
+    if (storyMode && storyMode.active) {
+      saveStoryRun();
+      return;
+    }
+    _origSaveRunV85();
+  };
+
+  // Clear mid-stage Story save when stage completes or player dies in Story
+  const _origTickStoryV85 = tickStoryProgress;
+  tickStoryProgress = function() {
+    const wasDone = !!(storyMode && storyMode.completed);
+    _origTickStoryV85();
+    if (!wasDone && storyMode && storyMode.completed) {
+      clearStoryRun();
+    }
+  };
+
+  const _origGameOverV85 = gameOver;
+  gameOver = function() {
+    if (storyMode && storyMode.active) clearStoryRun();
+    _origGameOverV85();
+  };
+
+  // Hook launchStoryStage: starting a fresh stage clears old mid-stage snapshot
+  const _origLaunchStoryV85 = launchStoryStage;
+  launchStoryStage = function(stageId, withPrologue) {
+    clearStoryRun();
+    _origLaunchStoryV85(stageId, withPrologue);
+  };
+
+  // Hook renderStoryEntry: Continue button resumes exact mid-stage phase if saved
+  const _origRenderStoryEntryV85 = renderStoryEntry;
+  renderStoryEntry = function(body) {
+    _origRenderStoryEntryV85(body);
+    const saved = loadStoryRun();
+    if (!saved) return;
+    const st = STORY_STAGES.find(x => x.id === saved.stageId) || STORY_STAGES[0];
+    const mLabel = curLang === 'vi' ? st.missionNameVi : st.missionNameEn;
+    const phaseNote = saved.inPortalRealm
+      ? (curLang === 'vi' ? 'Đang ở Không Gian Xa Lạ' : 'Inside Strange Realm')
+      : (curLang === 'vi'
+          ? `Đã diệt ${Math.max(0, saved.kills - saved.killsAtStart)}/${st.goalKills} · Lv ${saved.lvl}`
+          : `Kills ${Math.max(0, saved.kills - saved.killsAtStart)}/${st.goalKills} · Lv ${saved.lvl}`);
+    // Update displayed saved row text and rebind Continue button to resumeStoryRun()
+    const rows = body.querySelectorAll('.mrow');
+    if (rows.length) {
+      const sm = rows[0].querySelector('small');
+      if (sm) sm.textContent = `${st.world + 1}-${st.stageInWorld} · ${mLabel} · ${phaseNote} · ${CLASSES[saved.cls].name}`;
+    }
+    const btns = body.querySelectorAll('.mbtn');
+    if (btns.length) {
+      const contBtn = btns[0];
+      const clone = contBtn.cloneNode(true);
+      clone.disabled = false;
+      clone.addEventListener('click', () => { closeMeta(); resumeStoryRun(); });
+      contBtn.replaceWith(clone);
+    }
+  };
+
+  // 3. SHOW LIVE PROGRESS FOR SPECIFIC MISSION UNDER STAGE NAME IN HUD
+  const _origDrawStageV85 = drawStage;
+  drawStage = function() {
+    if (storyMode && storyMode.active && me && state !== S.START) {
+      const st = STORY_STAGES.find(x => x.id === storyMode.stageId);
+      if (st) {
+        const mLabel = curLang === 'vi' ? st.missionNameVi : st.missionNameEn;
+        const stageKills = Math.max(0, kills - (storyMode.killsAtStart || 0));
+        let subLine = mLabel;
+        if (storyMode.inPortalRealm) {
+          subLine = storyMode.portalExitOpen
+            ? (curLang === 'vi' ? 'Không Gian Xa Lạ · Bước vào Cổng Thoát!' : 'Strange Realm · Enter Exit Portal!')
+            : (curLang === 'vi' ? `Không Gian Xa Lạ · Diệt hết quái (còn ${storyMode.portalMobsLeft || 0})` : `Strange Realm · Kill all demons (${storyMode.portalMobsLeft || 0} left)`);
+        } else if (st.mission === 'rescue' && !storyMode.objDone) {
+          subLine = `${mLabel} (${(storyMode.rescueT || 0).toFixed(1)}s/5s)`;
+        } else if (st.mission === 'collect' && !storyMode.objDone) {
+          subLine = mLabel;
+        } else if (st.mission === 'reach' && !storyMode.objDone) {
+          subLine = mLabel;
+        } else if (st.bossType && storyMode.bossSpawned && storyMode.bossEntity && !storyMode.bossEntity.dead) {
+          subLine = mLabel;
+        } else {
+          subLine = `${mLabel} (${Math.min(stageKills, st.goalKills)}/${st.goalKills})`;
+        }
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = '900 13px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(`STAGE ${st.world + 1}-${st.stageInWorld}`, W / 2, 58);
+        ctx.font = '700 11px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#7df9ff';
+        ctx.fillText(subLine, W / 2, 74);
+        ctx.restore();
+        return;
+      }
+    }
+    _origDrawStageV85();
   };
 })();
 
