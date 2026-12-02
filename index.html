@@ -605,7 +605,7 @@
   </div>
 
   <div id="footer">
-    <span class="version">Version 8.2</span>
+    <span class="version">Version 8.4</span>
     <span class="author">Author: Ha Q. Vu - A5 K36 THCS Giang Vo - Ha Noi - Viet Nam<span class="note">This is a research and experimental project, not a commercial product.</span></span>
   </div>
 </div>
@@ -1566,7 +1566,6 @@ const CODES = {
   XP5: { text: 'Insight research +5 levels!', give: () => { const r = RESEARCH.find(x => x.id === 'r_xp'); prog.res.lv.r_xp = Math.min(r.max, (prog.res.lv.r_xp || 0) + 5); checkAch(); } },
   LUCK5: { text: 'Fortune research +5 levels!', give: () => { const r = RESEARCH.find(x => x.id === 'r_star'); prog.res.lv.r_star = Math.min(r.max, (prog.res.lv.r_star || 0) + 5); checkAch(); } },
   NOVA5: { text: 'Nova Bomb research +5 levels!', give: () => { const r = RESEARCH.find(x => x.id === 'r_nova'); prog.res.lv.r_nova = Math.min(r.max, (prog.res.lv.r_nova || 0) + 5); checkAch(); } },
-  RESEARCHMAX: { text: 'Every research is at max level!', give: () => { for (const r of RESEARCH) prog.res.lv[r.id] = r.max; checkAch(); } },
   MAXLAB: { text: 'Every research +1 level!', give: () => { for (const r of RESEARCH) prog.res.lv[r.id] = Math.min(r.max, (prog.res.lv[r.id] || 0) + 1); checkAch(); } },
   NEWWORLD: { text: 'The next world is open!', give: () => { prog.worldsOpen = Math.min(WORLDS.length, prog.worldsOpen + 1); checkAch(); refreshMetaUI(); } }
 };
@@ -4339,7 +4338,7 @@ function updateBears(dt) {
 
 // ===== Leaderboard (world via Firebase, falls back to this device) =====
 const LB_URL = 'https://level-plus-b1948-default-rtdb.asia-southeast1.firebasedatabase.app';
-const GAME_VERSION = '8.2';
+const GAME_VERSION = '8.4';
 const pad2 = x => String(x).padStart(2, '0');
 const fmtDate = t => { if (!t) return ''; const d = new Date(t); return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
 const DEVICE = (() => {
@@ -5259,7 +5258,7 @@ const refreshSolids = () => { solids = enemies.filter(e => !e.dead && ETYPES[e.t
 function blockBySolids(o, r) {
   for (const e of solids) {
     if (e === o || e.dead) continue;
-    if (e.grove && (e.owner === o || (e.own && o === me) || (o && o.leapAnim))) continue; // pass over groves during leap
+    if (e.grove && (e.owner === o || (e.own && o === me) || (o && o.leapAnim) || (o && o.team && e.owner && o.team === e.owner.team) || (coop && !PVP() && players.includes(o)))) continue; // pass over groves during leap
     const dx = o.x - e.x, dy = o.y - e.y, m = e.r + r * 0.85;
     if (dx * dx + dy * dy >= m * m) continue;
     const d = Math.hypot(dx, dy) || 1;
@@ -6778,16 +6777,7 @@ CODES.RESEARCHMAX = {
   again: () => prog.codes.RESEARCHMAX !== GAME_VERSION || RESEARCH.some(r => (prog.res.lv[r.id] || 0) < r.max),
   give: () => { for (const r of RESEARCH) prog.res.lv[r.id] = r.max; prog.codes.RESEARCHMAX = GAME_VERSION; checkAch(); }
 };
-CODES.CHRONOLAB = {
-  text: 'Speed research +1 level!',
-  again: () => V79_SPEED_RESEARCH.some(r => (prog.res.lv[r.id] || 0) < 1),
-  give: () => {
-    for (const sr of V79_SPEED_RESEARCH) {
-      if ((prog.res.lv[sr.id] || 0) < 1) { prog.res.lv[sr.id] = 1; break; }
-    }
-    checkAch();
-  }
-};
+// CHRONOLAB updated in v8.3 for unified r_chrono
 
 function v79AllowedSpeeds() {
   if (pg.on) {
@@ -9222,36 +9212,40 @@ showClasses();
   function drawNeonRhino(x, y, facing) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(facing < 0 ? -2.6 : 2.6, 2.6); // 3x bear size!
+    ctx.scale(facing < 0 ? -1.8 : 1.8, 1.8); // 2x bear size with front & hind legs
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.shadowColor = '#94a3b8'; ctx.shadowBlur = 14;
-    ctx.fillStyle = '#7c8491'; ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2.2;
+    ctx.shadowColor = '#cbd5e1'; ctx.shadowBlur = 12;
+    const stride = Math.sin(clock * 14) * 5;
+    // Back (far-side) legs: 1 front leg + 1 hind leg
+    ctx.fillStyle = '#5c6470'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-22 - stride * 0.4, 8, 9, 17, 3); ctx.fill(); ctx.stroke(); // far hind leg
+    ctx.beginPath(); ctx.roundRect(10 + stride * 0.4, 8, 9, 17, 3); ctx.fill(); ctx.stroke();  // far front leg
     // Tail
-    ctx.beginPath(); ctx.moveTo(-28, -4); ctx.quadraticCurveTo(-38, 2, -35, 12); ctx.stroke();
-    // 4 sturdy legs (side view)
-    const stride = Math.sin(clock * 16) * 5;
-    for (const [lx, off] of [[-20, stride], [-10, -stride], [8, -stride], [18, stride]]) {
-      ctx.fillRect(lx - 4, 8, 8, 15 + off * 0.4);
-      ctx.strokeRect(lx - 4, 8, 8, 15 + off * 0.4);
-    }
-    // Armored body + hump (side view like reference)
+    ctx.beginPath(); ctx.moveTo(-28, -2); ctx.quadraticCurveTo(-36, 4, -34, 13); ctx.stroke();
+    // Rounded gray armored body (matching reference)
+    ctx.fillStyle = '#8b93a0'; ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(-28, -4);
-    ctx.quadraticCurveTo(-18, -22, 4, -22);
-    ctx.quadraticCurveTo(18, -20, 26, -12);
-    ctx.lineTo(34, -4);
-    ctx.lineTo(32, 8);
+    ctx.moveTo(-28, -2);
+    ctx.quadraticCurveTo(-20, -21, 2, -21);
+    ctx.quadraticCurveTo(18, -20, 25, -11);
+    ctx.lineTo(33, -3);
+    ctx.lineTo(31, 9);
     ctx.lineTo(-26, 10);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
+    // Near-side legs: 1 hind leg + 1 front leg
+    ctx.fillStyle = '#7c8491';
+    ctx.beginPath(); ctx.roundRect(-16 + stride * 0.4, 8, 10, 18, 3); ctx.fill(); ctx.stroke(); // near hind leg
+    ctx.beginPath(); ctx.roundRect(16 - stride * 0.4, 8, 10, 18, 3); ctx.fill(); ctx.stroke();  // near front leg
     // Ears
-    ctx.beginPath(); ctx.ellipse(18, -20, 4, 6, -0.3, 0, TAU); ctx.fill(); ctx.stroke();
-    // Two glowing neon horns (front big curved horn + back smaller horn)
-    ctx.fillStyle = '#b8ffce'; ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(28, -6); ctx.quadraticCurveTo(42, -14, 44, -24); ctx.quadraticCurveTo(36, -12, 34, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(23, -11); ctx.lineTo(29, -20); ctx.lineTo(28, -9); ctx.closePath(); ctx.fill(); ctx.stroke();
-    // Glowing eye
-    ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.arc(24, -8, 2.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#a3aab6';
+    ctx.beginPath(); ctx.ellipse(17, -20, 4, 6, -0.25, 0, TAU); ctx.fill(); ctx.stroke();
+    // Two curved cream/neon horns on snout
+    ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(28, -4); ctx.quadraticCurveTo(42, -12, 44, -23); ctx.quadraticCurveTo(36, -11, 33, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(23, -9); ctx.lineTo(29, -18); ctx.lineTo(28, -7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Eye
+    ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(24, -7, 2.3, 0, TAU); ctx.fill();
     ctx.restore();
   }
 
@@ -9513,7 +9507,7 @@ showClasses();
     if (me && !me.dead && me.rhinoMount && me.rhinoMount.phase === 'ride') {
       const rm = me.rhinoMount;
       // Huge hitbox matching 3x bear size (~115px radius)
-      for (const e of enemiesNear(me.x, me.y, 115)) {
+      for (const e of enemiesNear(me.x, me.y, 82)) {
         if (e.dead || e.pvp || (rm.hitMap.get(e.id) || 0) > time) continue;
         rm.hitMap.set(e.id, time + 0.55);
         const rx = me.x - e.x, ry = me.y - e.y, rd = Math.hypot(rx, ry) || 1;
@@ -9536,6 +9530,698 @@ showClasses();
         if (Math.hypot(mvx, mvy) > 0.3) st.ang = Math.atan2(mvy, mvx);
         st._px = st.x; st._py = st.y;
       });
+    }
+  };
+})();
+
+
+
+// ============================================================================
+// VERSION 8.3 UPDATE
+// - Unified Chrono Flux research (1 research, 4 levels: x1.25 / x1.5 / x1.75 / x2)
+// - Visible map border in ALL modes (Survival, Playground, Story shapes, Co-op, Versus)
+// - Story main mission displayed on every level card + diverse non-repeating dialogues
+// - Gray Rhino resized to 2x Bear with distinct front & hind legs (matching reference)
+// - Active skill icons (Skill 1 & Skill 3) update when switching class in Playground
+// - Smooth Golden Deer orbiting (wolf-like velocity & smooth turn interpolation)
+// - Druid Living Grove: teammates pass through, enemies & Versus foes are blocked
+// - Final Story Stage (HELL Champion): 5-min survival with King's immortal Royal Squad
+//   (2 Warriors, 1 Hunter, 1 Druid) + Shadow Raze cinematic wipe & 50% HP shockwave!
+// ============================================================================
+(function initV83() {
+  // 1. UNIFY CHRONO FLUX INTO 1 MULTI-LEVEL RESEARCH (r_chrono, max 4)
+  const oldChronoIds = ['r_spd_125', 'r_spd_150', 'r_spd_175', 'r_spd_200'];
+  let migratedLv = prog.res.lv.r_chrono || 0;
+  oldChronoIds.forEach((oid, idx) => {
+    if ((prog.res.lv[oid] || 0) > 0) migratedLv = Math.max(migratedLv, idx + 1);
+    delete prog.res.lv[oid];
+  });
+  if (migratedLv > 0) prog.res.lv.r_chrono = migratedLv;
+  for (let i = RESEARCH.length - 1; i >= 0; i--) {
+    if (oldChronoIds.includes(RESEARCH[i].id)) RESEARCH.splice(i, 1);
+  }
+  if (!RESEARCH.some(r => r.id === 'r_chrono')) {
+    RESEARCH.push({
+      id: 'r_chrono',
+      name: 'Chrono Flux',
+      desc: 'Unlock faster game speeds: Lv1 x1.25, Lv2 x1.5, Lv3 x1.75, Lv4 x2.0',
+      max: 4
+    });
+  }
+  const CHRONO_COSTS = [0, 250, 400, 600, 900];
+  const CHRONO_HOURS = [0, 96, 120, 144, 168];
+  const _origStartRes = startResearch;
+  startResearch = function(id) {
+    if (id === 'r_chrono') {
+      const list = resList(), L = resLv('r_chrono') + 1;
+      if (list.length >= resSlots() || list.some(a => a.id === 'r_chrono') || L > 4) return;
+      const cost = CHRONO_COSTS[L], hrs = CHRONO_HOURS[L];
+      if (stars < cost) return;
+      stars -= cost; saveShop(); updateStarsUI();
+      list.push({ id: 'r_chrono', lv: L, start: Date.now(), end: Date.now() + hrs * 3600000 });
+      saveProg(); renderMeta();
+      return;
+    }
+    _origStartRes(id);
+  };
+  if (typeof allowedGameSpeeds === 'function') {
+    const _origAllowedSpd = allowedGameSpeeds;
+    allowedGameSpeeds = function() {
+      if (pg.on) return [1, 1.25, 1.5, 1.75, 2];
+      if (VS()) {
+        const lv = resLv('r_chrono');
+        const arr = [1];
+        if (lv >= 1) arr.push(1.25);
+        if (lv >= 2) arr.push(1.5);
+        return arr;
+      }
+      const lv = resLv('r_chrono');
+      const arr = [1];
+      if (lv >= 1) arr.push(1.25);
+      if (lv >= 2) arr.push(1.5);
+      if (lv >= 3) arr.push(1.75);
+      if (lv >= 4) arr.push(2);
+      return arr;
+    };
+  }
+  CODES.CHRONOLAB = {
+    text: 'Chrono Flux research +1 level!',
+    again: () => (prog.res.lv.r_chrono || 0) < 4,
+    give: () => { prog.res.lv.r_chrono = Math.min(4, (prog.res.lv.r_chrono || 0) + 1); checkAch(); }
+  };
+
+  // 2. VISIBLE MAP BORDER IN ALL MODES (including Story circle/corridor/citadel/square)
+  const _origDrawBorder = drawBorder;
+  drawBorder = function(S2) {
+    if (storyMode && storyMode.active && storyMode.mapCfg) {
+      const mc = storyMode.mapCfg;
+      ctx.save();
+      ctx.strokeStyle = '#ff2a4d';
+      ctx.lineWidth = 12;
+      ctx.shadowColor = '#ff2a4d';
+      ctx.shadowBlur = 22;
+      if (mc.shape === 'circle') {
+        const [cx, cy] = S2(0, 0);
+        ctx.beginPath();
+        ctx.arc(cx, cy, mc.rx, 0, TAU);
+        ctx.stroke();
+      } else {
+        const [x0, y0] = S2(-mc.rx, -mc.ry), [x1, y1] = S2(mc.rx, mc.ry);
+        ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      }
+      ctx.restore();
+      return;
+    }
+    _origDrawBorder(S2);
+  };
+
+  // 3. ACTIVE SKILL ICONS UPDATE ON CLASS SWITCH IN PLAYGROUND
+  const SKILL3_ICONS = {
+    druid: '<path d="M4 16c2-5 6-8 11-7l4 2 1-5-3 3"/><circle cx="15" cy="13" r="1.2"/><path d="M5 16v4M9 16v4M14 16v4M18 16v4"/>',
+    hunter: '<path d="M12 3v18M5 10l7-7 7 7M4 16l8-8 8 8"/>',
+    warrior: '<path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M8 12h8M12 8v8"/>',
+    paladin: '<circle cx="12" cy="12" r="8"/><path d="M12 6v12M6 12h12"/>',
+    fallen: '<circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>'
+  };
+  const _origSetSkillIcons = setSkillIcons;
+  setSkillIcons = function() {
+    _origSetSkillIcons();
+    const b3 = $('skill3Btn');
+    if (b3 && me) {
+      const svg = b3.querySelector('svg');
+      if (svg) svg.innerHTML = SKILL3_ICONS[me.cls] || SKILL3_ICONS.druid;
+    }
+  };
+
+  // 4. DIVERSE, NON-REPEATING STORY DIALOGUES + MAIN MISSION ON LEVEL CARDS
+  const BRIEFING_POOL = [
+    { en: 'The Abyss rift is widening here. Hold your ground and complete the mission!', vi: 'Khe nứt Vực Thẳm đang mở rộng tại đây. Hãy giữ vững đội hình và hoàn thành nhiệm vụ!' },
+    { en: 'Scouts spotted demonic legions ahead. Strike fast before they surround us!', vi: 'Trinh sát phát hiện quân đoàn quỷ phía trước. Hãy đánh phủ đầu trước khi chúng bao vây!' },
+    { en: 'The air grows heavy with dark magic. Stay sharp and push through the horde!', vi: 'Không khí đặc quánh hắc ám. Hãy cảnh giác cao độ và phá tan vòng vây!' },
+    { en: 'Our kingdom depends on this sector. Leave no demon standing!', vi: 'Vương quốc trông cậy vào chiến tuyến này. Đừng để tên quỷ nào thoát!' },
+    { en: 'Ancient wards are failing in this realm. Move in and secure the objective!', vi: 'Kết giới cổ đại ở vùng này sắp vỡ. Hãy tiến vào và hoàn thành mục tiêu ngay!' },
+    { en: 'Shadows stir beneath the ruins. Show the Abyss the strength of the Neon Orb!', vi: 'Bóng tối đang trỗi dậy dưới đống đổ nát. Hãy cho Vực Thẳm thấy sức mạnh của Neon Orb!' },
+    { en: 'Their vanguard is relentless, but our light burns brighter. Forward!', vi: 'Đội tiên phong của chúng rất hung hãn, nhưng ánh sáng của ta mạnh hơn. Tiến lên!' },
+    { en: 'Every step brings us closer to the heart of Hell. Do not falter now!', vi: 'Mỗi bước tiến đều đưa ta gần hơn tới lõi Địa Ngục. Đừng chùn bước lúc này!' }
+  ];
+  const REPLY_POOL = [
+    { en: 'Count on me, Your Majesty! Moving out!', vi: 'Xin Bệ Hạ yên tâm! Xuất kích ngay!' },
+    { en: 'My weapon is ready. Let them come!', vi: 'Vũ khí đã sẵn sàng. Cứ để chúng tiến tới!' },
+    { en: 'I will clear this path no matter what!', vi: 'Ta sẽ mở đường bằng mọi giá!' },
+    { en: 'For the kingdom! Charging into battle!', vi: 'Vì vương quốc! Xông pha trận mạc!' },
+    { en: 'No demon will stop me today!', vi: 'Không con quỷ nào cản nổi ta hôm nay!' },
+    { en: 'On my way! Watch the skies light up!', vi: 'Đi ngay đây! Hãy xem ánh sáng quét sạch chúng!' },
+    { en: 'Understood. Engaging the enemy now!', vi: 'Đã rõ. Bắt đầu giao chiến!' }
+  ];
+
+  // Update renderStorySelector to show main mission clearly on each level card
+  const _origRenderStorySel = renderStorySelector;
+  renderStorySelector = function(body) {
+    _origRenderStorySel(body);
+    const nodes = body.querySelectorAll('.story-node');
+    nodes.forEach((node, i) => {
+      const st = STORY_STAGES[i];
+      if (!st) return;
+      const mLabel = curLang === 'vi' ? (st.missionNameVi || 'Quét Sạch Quỷ') : (st.missionNameEn || 'Demon Purge');
+      const extra = st.bossType === 'champ' ? (curLang === 'vi' ? '5 phút + HELL Champion' : '5m + HELL Champion')
+        : st.bossType ? ('BOSS: ' + st.bossType.toUpperCase())
+        : (curLang === 'vi' ? `Hạ ${st.goalKills}` : `Defeat ${st.goalKills}`);
+      node.innerHTML = `<b>${st.world + 1}-${st.stageInWorld}</b><small style="color:#7df9ff;font-weight:700">${mLabel}</small><small>${extra}</small>`;
+    });
+  };
+
+  // 5. FINAL STORY STAGE (HELL CHAMPION): 5-MIN SURVIVAL + KING'S IMMORTAL SQUAD + SHADOW RAZE CINEMATIC
+  window.royalSquad = [];
+  window.hellCinematic = null;
+
+  function spawnRoyalSquad() {
+    window.royalSquad = [
+      { id: 'sq_w1', cls: 'warrior', name: 'Royal Guard I',  color: '#ff3b5c', x: -70, y: -45, vx: 0, vy: 0, atk: 0, bladeAng: 0, alive: true },
+      { id: 'sq_w2', cls: 'warrior', name: 'Royal Guard II', color: '#ff5c7a', x:  70, y: -45, vx: 0, vy: 0, atk: 0.4, bladeAng: 2, alive: true },
+      { id: 'sq_h1', cls: 'hunter',  name: 'Royal Archer',   color: '#ffd54a', x: -70, y:  55, vx: 0, vy: 0, atk: 0.2, alive: true },
+      { id: 'sq_d1', cls: 'druid',   name: 'Royal Druid',    color: '#39ff6a', x:  70, y:  55, vx: 0, vy: 0, atk: 0.3, wolves: [{ x: 90, y: 55, vx: 0, vy: 0, ang: 0, bite: 0 }, { x: 50, y: 75, vx: 0, vy: 0, ang: 0, bite: 0 }], alive: true }
+    ];
+  }
+
+  function updateRoyalSquad(dt) {
+    if (!window.royalSquad || !window.royalSquad.length || !me || me.dead) return;
+    const prevP = p;
+    use(me);
+    for (const s of window.royalSquad) {
+      if (!s.alive) continue;
+      const spd = CLASSES[s.cls].speed; // Normal base speed, no gear
+      const tgt = nearestEnemy(s.x, s.y, s.cls === 'hunter' ? 460 : 320);
+      let tx = me.x + (s.id === 'sq_w1' ? -80 : s.id === 'sq_w2' ? 80 : s.id === 'sq_h1' ? -95 : 95);
+      let ty = me.y + (s.cls === 'warrior' ? -60 : 65);
+      if (tgt && s.cls === 'warrior') { tx = tgt.x; ty = tgt.y; }
+      const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy) || 1;
+      if (d > 24) {
+        s.vx += (dx / d * spd - s.vx) * Math.min(1, dt * 6);
+        s.vy += (dy / d * spd - s.vy) * Math.min(1, dt * 6);
+        s.x += s.vx * dt; s.y += s.vy * dt;
+      }
+      clampObj(s, PR);
+
+      // Passive skills only (no active skills), still grants EXP to player
+      s.atk -= dt;
+      if (s.cls === 'warrior') {
+        s.bladeAng = (s.bladeAng || 0) + dt * 3.0;
+        for (let i = 0; i < 2; i++) {
+          const a = s.bladeAng + i * Math.PI, bx = s.x + Math.cos(a) * 65, by = s.y + Math.sin(a) * 65;
+          for (const e of enemiesNear(bx, by, 20)) if (!e.dead && (e.bladeCd || 0) <= 0) { e.bladeCd = 0.4; damageEnemy(e, 18 * hpScale() * 0.45, 0, 0, 0); }
+        }
+        if (s.atk <= 0 && tgt && Math.hypot(tgt.x - s.x, tgt.y - s.y) < 95) {
+          s.atk = 1.05;
+          effects.push({ kind: 'cleave', x: s.x, y: s.y, r: 82, life: 0.25, max: 0.25, seed: Math.atan2(tgt.y - s.y, tgt.x - s.x) });
+          for (const e of enemiesNear(s.x, s.y, 82)) damageEnemy(e, 26 * hpScale() * 0.45, 0, 0, 0);
+        }
+      } else if (s.cls === 'hunter') {
+        if (s.atk <= 0 && tgt) {
+          s.atk = 0.55;
+          const a = Math.atan2(tgt.y - s.y, tgt.x - s.x);
+          me._bullets.push({ x: s.x, y: s.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, life: 0.9, pierce: 1, hit: [], mul: 0.6 });
+        }
+      } else if (s.cls === 'druid' && s.wolves) {
+        s.wolves.forEach((w, wi) => {
+          w.bite -= dt;
+          const wt = nearestEnemy(w.x, w.y, 320);
+          const wx = wt ? wt.x : s.x + Math.cos(clock * 1.4 + wi * Math.PI) * 48;
+          const wy = wt ? wt.y : s.y + Math.sin(clock * 1.4 + wi * Math.PI) * 48;
+          const wdx = wx - w.x, wdy = wy - w.y, wd = Math.hypot(wdx, wdy) || 1;
+          w.vx += (wdx / wd * 210 - w.vx) * Math.min(1, dt * 7);
+          w.vy += (wdy / wd * 210 - w.vy) * Math.min(1, dt * 7);
+          w.x += w.vx * dt; w.y += w.vy * dt;
+          if (Math.hypot(w.vx, w.vy) > 10) w.ang = Math.atan2(w.vy, w.vx);
+          if (wt && wd < wt.r + 14 && w.bite <= 0) { w.bite = 0.5; damageEnemy(wt, 16 * hpScale() * 0.45, 0, 0, 0); }
+        });
+      }
+    }
+    if (prevP) use(prevP);
+  }
+
+  function triggerHellChampionCinematic(st) {
+    storyMode.bossSpawned = true;
+    const bx = me.x, by = me.y - 260;
+    const champ = spawnAt('champ', bx, by);
+    storyMode.bossEntity = champ;
+    // Shadow Raze circles appear on every Royal Squad member + shockwave!
+    window.hellCinematic = { t: 0, phase: 0, champ };
+    Sound.sfx('boss');
+    shake = 22;
+    banner = {
+      text: curLang === 'vi' ? 'HELL CHAMPION GIÁNG LÂM!' : 'HELL CHAMPION ARRIVES!',
+      sub: curLang === 'vi' ? 'Hắn tung chiêu Shadow Raze hủy diệt!' : 'He unleashes devastating Shadow Raze!',
+      life: 3.5
+    };
+  }
+
+  function tickHellCinematic(dt) {
+    const hc = window.hellCinematic;
+    if (!hc) return;
+    hc.t += dt;
+    if (hc.phase === 0) {
+      // Spawn Shadow Raze warning circles on all 4 squad members
+      hc.phase = 1;
+      for (const s of window.royalSquad) {
+        if (!s.alive) continue;
+        hazards.push({ x: s.x, y: s.y, r: 75, t: 1.0, max: 1.0, dmg: 0, cinematic: true });
+      }
+      Sound.sfx('summon');
+    } else if (hc.phase === 1 && hc.t >= 1.05) {
+      // Shadow Raze explodes: wipes out entire Royal Squad, players lose 50% HP!
+      hc.phase = 2;
+      for (const s of window.royalSquad) {
+        if (!s.alive) continue;
+        s.alive = false;
+        effects.push({ kind: 'raze', x: s.x, y: s.y, r: 95, life: 0.6, max: 0.6 });
+        for (let i = 0; i < 24; i++) {
+          const a = rand(0, TAU), sp = rand(2, 9);
+          particles.push({ x: s.x, y: s.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, size: rand(3, 7), life: 1, decay: 0.02, color: i % 2 ? '#ff2a1a' : s.color });
+        }
+      }
+      window.royalSquad = [];
+      for (const q of players) {
+        if (q.dead) continue;
+        const loss = Math.max(1, Math.floor(q.hp * 0.5));
+        q.hp = Math.max(1, q.hp - loss);
+        addText(q.x, q.y - 30, `-${loss} (SHADOW RAZE!)`, '#ff2a4d');
+      }
+      shake = 28;
+      Sound.sfx('boom');
+    } else if (hc.phase === 2 && hc.t >= 1.9) {
+      hc.phase = 3;
+      window.hellCinematic = null;
+      // HELL Champion mocks the player, then the real boss battle begins!
+      showNeonDialogue([
+        {
+          side: 'right', type: 'champ', speaker: 'HELL CHAMPION', role: 'FINAL BOSS', accent: '#ff2a4d',
+          en: 'Hahaha! Look at your King’s pathetic little squad—turned to ash in a single Shadow Raze! Half your life is already gone. Now fight me alone!',
+          vi: 'Hahaha! Nhìn tiểu đội thảm hại của nhà vua xem—hóa tro bụi chỉ sau một đòn Shadow Raze! Ngươi đã mất nửa sinh lực rồi. Giờ hãy đơn độc đối đầu với ta đi!'
+        },
+        {
+          side: 'left', type: 'player', speaker: playerName || 'GUARDIAN', role: CLASSES[me ? me.cls : selClass].name.toUpperCase(),
+          en: 'You monster! I will avenge them and end your reign right here!',
+          vi: 'Tên quái vật! Ta sẽ trả thù cho họ và chấm dứt triều đại của ngươi ngay tại đây!'
+        }
+      ], () => {
+        banner = {
+          text: curLang === 'vi' ? 'TRẬN CHIẾN CUỐI CÙNG!' : 'FINAL BOSS BATTLE!',
+          sub: curLang === 'vi' ? 'Tiêu diệt HELL Champion!' : 'Defeat HELL Champion!',
+          life: 3.5
+        };
+      }, true);
+    }
+  }
+
+  // Override launchStoryStage for diverse dialogues & Final Stage 5-min Royal Squad
+  const _origLaunchStory = launchStoryStage;
+  launchStoryStage = function(stageId, withPrologue) {
+    window.royalSquad = [];
+    window.hellCinematic = null;
+    const st = STORY_STAGES.find(x => x.id === stageId) || STORY_STAGES[0];
+    storyProg.savedStage = st.id;
+    storyProg.savedCls = selClass;
+    saveStoryProg();
+    setWorld(st.world);
+    startGame();
+    const isFinal = st.bossType === 'champ';
+    storyMode = {
+      active: true, stageId: st.id, killsAtStart: 0, bossSpawned: false, bossEntity: null,
+      completed: false, score: 0, mission: st.mission || 'defeat', mapCfg: st.mapCfg || null,
+      objDone: st.mission === 'defeat', objX: rand(-600, 600), objY: rand(-600, 600), rescueT: 0,
+      isFinal, finalTimer: isFinal ? 300 : 0
+    };
+    if (isFinal) spawnRoyalSquad();
+
+    const mLabel = curLang === 'vi' ? (st.missionNameVi || 'Quét Sạch Quỷ') : (st.missionNameEn || 'Demon Purge');
+    const showBanner = () => {
+      banner = {
+        text: st.title.toUpperCase(),
+        sub: isFinal
+          ? (curLang === 'vi' ? 'Sống sót 5:00 cùng Tiểu Đội Hoàng Gia trước khi HELL Champion xuất hiện!' : 'Survive 5:00 with the Royal Squad until HELL Champion arrives!')
+          : (curLang === 'vi' ? `Nhiệm vụ: ${mLabel} (${st.goalKills} quái)` : `Mission: ${mLabel} (${st.goalKills} demons)`),
+        life: 3.5
+      };
+    };
+
+    if (withPrologue) {
+      storyProg.seenPrologue = true;
+      saveStoryProg();
+      playStoryPrologue(showBanner);
+    } else if (isFinal) {
+      showNeonDialogue([
+        {
+          side: 'left', type: 'king_npc', speaker: 'HIGH KING', role: 'ROYALTY', accent: '#ffd54a',
+          en: 'This is the final battle against HELL Champion! I have sent my immortal Royal Squad—2 Warriors, 1 Hunter, and 1 Druid—to fight beside you for 5 minutes until he appears!',
+          vi: 'Đây là trận chiến cuối cùng với HELL Champion! Ta đã cử Tiểu Đội Hoàng Gia bất tử—gồm 2 Chiến Binh, 1 Thợ Săn và 1 Pháp Sư Rừng—chiến đấu cùng ngươi suốt 5 phút cho tới khi hắn xuất hiện!'
+        },
+        {
+          side: 'left', type: 'player', speaker: playerName || 'GUARDIAN', role: CLASSES[selClass].name.toUpperCase(),
+          en: 'Thank you, Your Majesty! Together we will hold the line!',
+          vi: 'Đa tạ Bệ Hạ! Chúng thần sẽ giữ vững phòng tuyến!'
+        }
+      ], showBanner, true);
+    } else {
+      const b = BRIEFING_POOL[(st.id * 3 + st.world) % BRIEFING_POOL.length];
+      const r = REPLY_POOL[(st.id * 5 + st.stageInWorld) % REPLY_POOL.length];
+      showNeonDialogue([
+        {
+          side: 'left', type: 'king_npc', speaker: 'HIGH KING', role: 'ROYALTY', accent: '#ffd54a',
+          en: `[${st.world + 1}-${st.stageInWorld} · ${mLabel}] ${b.en}`,
+          vi: `[${st.world + 1}-${st.stageInWorld} · ${mLabel}] ${b.vi}`
+        },
+        {
+          side: 'left', type: 'player', speaker: playerName || 'GUARDIAN', role: CLASSES[selClass].name.toUpperCase(),
+          en: r.en, vi: r.vi
+        }
+      ], showBanner, true);
+    }
+  };
+
+  // Override tickStoryProgress to handle 5-minute final stage timer + Royal Squad + Cinematic
+  const _origTickStory = tickStoryProgress;
+  tickStoryProgress = function() {
+    if (storyMode && storyMode.active && storyMode.isFinal && !storyMode.completed) {
+      const st = STORY_STAGES.find(x => x.id === storyMode.stageId);
+      if (!st) return;
+      if (!storyMode.bossSpawned) {
+        if (time >= 300) triggerHellChampionCinematic(st);
+        return;
+      }
+      if (storyMode.bossSpawned && storyMode.bossEntity && storyMode.bossEntity.dead && !window.hellCinematic) {
+        storyMode.completed = true;
+        storyProg.cleared[st.id] = 1;
+        saveStoryProg();
+        addStars(300);
+        banner = { text: 'VICTORY!', sub: curLang === 'vi' ? 'Bạn đã tiêu diệt HELL Champion và cứu thế giới!' : 'You defeated HELL Champion and saved the realm!', life: 5 };
+        setTimeout(() => backToStart(), 4500);
+      }
+      return;
+    }
+    _origTickStory();
+  };
+
+  // Hook into tickV79EnemiesAndPets for Royal Squad, Hell Cinematic, and smooth Golden Deer
+  const _origTickV82 = tickV79EnemiesAndPets;
+  tickV79EnemiesAndPets = function(dt) {
+    _origTickV82(dt);
+    if (storyMode && storyMode.active && storyMode.isFinal) {
+      updateRoyalSquad(dt);
+      tickHellCinematic(dt);
+    }
+    // Smooth wolf-like orbiting for Golden Deer
+    if (me && !me.dead && me.cls === 'druid' && me._stags && me._stags.length) {
+      const hasTarget = nearestEnemy(me.x, me.y, 440);
+      me._stags.forEach((st, idx) => {
+        if (st.dead) return;
+        if (!hasTarget || st.chargeCd > 0) {
+          const a = clock * 1.1 + idx * (TAU / me._stags.length);
+          const tx = me.x + Math.cos(a) * 128, ty = me.y + Math.sin(a) * 128;
+          const dx = tx - st.x, dy = ty - st.y, d = Math.hypot(dx, dy) || 1;
+          const sp = 240 * Math.min(1, d / 35), kk = Math.min(1, dt * 7);
+          st.vx = (st.vx || 0) + (dx / d * sp - (st.vx || 0)) * kk;
+          st.vy = (st.vy || 0) + (dy / d * sp - (st.vy || 0)) * kk;
+          st.x += st.vx * dt; st.y += st.vy * dt;
+          if (Math.hypot(st.vx, st.vy) > 12) {
+            const ta = Math.atan2(st.vy, st.vx);
+            const da = Math.atan2(Math.sin(ta - (st.ang || 0)), Math.cos(ta - (st.ang || 0)));
+            st.ang = (st.ang || 0) + da * Math.min(1, dt * 10);
+          }
+        }
+      });
+    }
+  };
+
+  // Draw Royal Squad + Final Stage 5:00 countdown
+  const _origDrawV80 = drawV79Entities;
+  drawV79Entities = function(S2) {
+    _origDrawV80(S2);
+    if (window.royalSquad && window.royalSquad.length) {
+      for (const s of window.royalSquad) {
+        if (!s.alive) continue;
+        const [sx, sy] = S2(s.x, s.y);
+        drawOrb(ctx, sx, sy, PR, { main: s.color, light: '#ffffff', dark: '#1a1a2e' });
+        ctx.save();
+        ctx.font = '700 10px ui-monospace, Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffe9a8';
+        ctx.fillText(s.name, sx, sy - PR - 8);
+        if (s.cls === 'warrior') {
+          ctx.fillStyle = '#ff6b81';
+          for (let i = 0; i < 2; i++) {
+            const a = (s.bladeAng || 0) + i * Math.PI;
+            ctx.beginPath(); ctx.arc(sx + Math.cos(a) * 65, sy + Math.sin(a) * 65, 6, 0, TAU); ctx.fill();
+          }
+        } else if (s.cls === 'druid' && s.wolves) {
+          ctx.fillStyle = '#7dffb2';
+          for (const w of s.wolves) {
+            const [wx, wy] = S2(w.x, w.y);
+            ctx.beginPath(); ctx.arc(wx, wy, 7, 0, TAU); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+    }
+    if (storyMode && storyMode.active && storyMode.isFinal && !storyMode.bossSpawned) {
+      const rem = Math.max(0, 300 - time);
+      ctx.save();
+      ctx.font = '900 13px ui-monospace, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ff6b6b';
+      ctx.fillText((curLang === 'vi' ? 'HELL CHAMPION XUẤT HIỆN SAU: ' : 'HELL CHAMPION ARRIVES IN: ') + fmtTime(rem), W / 2, 108);
+      ctx.restore();
+    }
+  };
+})();
+
+
+
+// ============================================================================
+// VERSION 8.4 UPDATE
+// - Story main mission displayed directly under stage name (1-1, 3-2, ...) in
+//   both the stage selector and the in-game HUD
+// - Story stages permanently add 1-2 new enemy types after each stage without
+//   re-showing the NEW DEMON intro card
+// - Story Portal ('reach') teleports player to a Strange Realm: must defeat all
+//   demons there to open the Exit Portal and escape
+// - Diverse, non-repeating demon taunts at the start of every Story stage
+// ============================================================================
+(function initV84() {
+  // 1. DIVERSE, NON-REPEATING DEMON TAUNTS AT STORY STAGE START
+  const DEMON_TAUNT_POOL = [
+    { en: 'Another foolish orb wanders into our domain! Tear it apart!', vi: 'Lại thêm một quả cầu ngu ngốc lạc vào lãnh địa của ta! Xé xác nó ra!' },
+    { en: 'Your little light flickers in the dark. Soon it will be extinguished!', vi: 'Ánh sáng nhỏ bé của ngươi đang le lói trong bóng tối. Chẳng mấy chốc nó sẽ tắt lịm!' },
+    { en: 'The Abyss hungers, and you walked right into its jaws!', vi: 'Vực Thẳm đang đói khát, và ngươi lại tự chui đầu vào miệng nó!' },
+    { en: 'You defeated the weaklings behind you, but here your journey ends!', vi: 'Ngươi hạ được mấy tên yếu ớt phía sau, nhưng hành trình của ngươi kết thúc tại đây!' },
+    { en: 'Smell that? Fear! The legion is closing in from every shadow!', vi: 'Ngửi thấy gì không? Mùi sợ hãi đấy! Quân đoàn đang khép chặt từ mọi bóng tối!' },
+    { en: 'No guardian has ever crossed this land alive. You will be no different!', vi: 'Chưa kẻ hộ vệ nào sống sót qua vùng đất này. Ngươi cũng không ngoại lệ!' },
+    { en: 'Run back to your King while you still have a spark left!', vi: 'Chạy về với nhà vua của ngươi đi khi vẫn còn chút tàn lửa!' },
+    { en: 'Our claws are sharpened and our numbers are endless. Come and fall!', vi: 'Móng vuốt ta đã mài sắc, quân số ta vô tận. Tiến lên và gục ngã đi!' },
+    { en: 'The ground beneath you belongs to the Abyss now. Surrender!', vi: 'Mặt đất dưới chân ngươi giờ thuộc về Vực Thẳm. Đầu hàng đi!' },
+    { en: 'You think those skills can save you? Watch us shatter your orb!', vi: 'Ngươi tưởng mấy chiêu đó cứu được mình sao? Xem chúng ta nghiền nát ngươi đây!' },
+    { en: 'Every step deeper into this realm seals your fate!', vi: 'Mỗi bước tiến sâu vào vùng này càng khóa chặt số phận của ngươi!' },
+    { en: 'Haha! Fresh prey delivered straight to our doorstep!', vi: 'Haha! Con mồi tươi ngon tự tìm đến tận cửa!' },
+    { en: 'The Demon King promised a reward for your shattered core!', vi: 'Vua Quỷ đã hứa ban thưởng cho kẻ mang lõi vỡ của ngươi về!' },
+    { en: 'Darkness swallows all! Prepare to be erased from this world!', vi: 'Bóng tối nuốt chửng tất cả! Chuẩn bị bị xóa sổ khỏi thế giới này đi!' }
+  ];
+  let lastDemonTauntIdx = -1;
+
+  // Helper: main mission label for a Story stage
+  function getStageMissionText(st) {
+    if (!st) return '';
+    return curLang === 'vi' ? (st.missionNameVi || 'Quét Sạch Quỷ') : (st.missionNameEn || 'Demon Purge');
+  }
+
+  // 2. SUPPRESS REPEATED NON-BOSS DEMON INTROS IN STORY MODE
+  const _origStartIntroV84 = startIntro;
+  startIntro = function(type, e) {
+    if (storyMode && storyMode.active && !BIG_DEMONS[type]) {
+      seenTypes.add(type);
+      return;
+    }
+    _origStartIntroV84(type, e);
+  };
+
+  // 3. OVERRIDE launchStoryStage:
+  //    - Permanently add 1-2 new enemy types after each stage (no re-intro)
+  //    - Diverse non-repeating demon taunt + King briefing + Player reply
+  const _origLaunchStoryV84 = launchStoryStage;
+  launchStoryStage = function(stageId, withPrologue) {
+    const st = STORY_STAGES.find(x => x.id === stageId) || STORY_STAGES[0];
+    _origLaunchStoryV84(stageId, withPrologue);
+
+    // Permanently unlock 1-2 new enemy types per stage in Story mode (no intro popup)
+    const wu = WUNLOCK();
+    const targetUnlock = Math.min(wu.length, Math.floor((st.id - 1) * 1.5) + 1);
+    unlockIdx = targetUnlock;
+    for (let i = 0; i < targetUnlock; i++) seenTypes.add(wu[i][0]);
+
+    // Initialize Portal Strange Realm state
+    storyMode.inPortalRealm = false;
+    storyMode.portalExitOpen = false;
+    storyMode.exitX = 0;
+    storyMode.exitY = -240;
+
+    // Replace non-prologue, non-final dialogue with King + unique Demon taunt + Player reply
+    if (!withPrologue && st.bossType !== 'champ') {
+      const mLabel = getStageMissionText(st);
+      let dIdx = (st.id * 5 + st.world * 3) % DEMON_TAUNT_POOL.length;
+      if (dIdx === lastDemonTauntIdx) dIdx = (dIdx + 1) % DEMON_TAUNT_POOL.length;
+      lastDemonTauntIdx = dIdx;
+      const dtLine = DEMON_TAUNT_POOL[dIdx];
+      const mobType = (targetUnlock > 0 ? wu[targetUnlock - 1][0] : 'imp');
+      const mobName = (PG_NAMES[mobType] || 'DEMON').toUpperCase();
+
+      const showBanner = () => {
+        banner = {
+          text: `${st.world + 1}-${st.stageInWorld} · ${mLabel.toUpperCase()}`,
+          sub: curLang === 'vi' ? `Nhiệm vụ chính: ${mLabel}` : `Main Mission: ${mLabel}`,
+          life: 3.5
+        };
+      };
+
+      showNeonDialogue([
+        {
+          side: 'left', type: 'king_npc', speaker: curLang === 'vi' ? 'ĐỨC VUA' : 'HIGH KING', role: 'ROYALTY', accent: '#ffd54a',
+          en: `Stage ${st.world + 1}-${st.stageInWorld} (${WORLDS[st.world].name}) — Main Mission: ${mLabel}. Advance and clear the threat!`,
+          vi: `Màn ${st.world + 1}-${st.stageInWorld} (${WORLDS[st.world].name}) — Nhiệm vụ chính: ${mLabel}. Hãy tiến lên và hoàn thành mục tiêu!`
+        },
+        {
+          side: 'right', type: 'boss', speaker: mobName, role: curLang === 'vi' ? 'QUÁI VẬT' : 'DEMON', accent: '#ff3b5c',
+          en: dtLine.en, vi: dtLine.vi
+        },
+        {
+          side: 'left', type: 'player', speaker: playerName || 'GUARDIAN', role: CLASSES[selClass].name.toUpperCase(),
+          en: 'Enough talk. Let us finish this!',
+          vi: 'Nói ít thôi. Kết thúc chuyện này ngay nào!'
+        }
+      ], showBanner, true);
+    }
+  };
+
+  // 4. PORTAL MISSION ('reach') -> TELEPORT TO STRANGE REALM, KILL ALL DEMONS, EXIT PORTAL
+  function enterStrangePortalRealm() {
+    if (!storyMode || !storyMode.active || storyMode.inPortalRealm) return;
+    const st = STORY_STAGES.find(x => x.id === storyMode.stageId) || STORY_STAGES[0];
+    storyMode.inPortalRealm = true;
+    storyMode.portalExitOpen = false;
+    storyMode.savedMapCfg = storyMode.mapCfg;
+    storyMode.mapCfg = { shape: 'circle', rx: 620, ry: 620 };
+    // Teleport player(s) to center of Strange Realm
+    for (const q of players) { if (!q.dead) { q.x = 0; q.y = 0; } }
+    enemies = []; ebullets = []; hazards = [];
+    // Spawn strange realm wave
+    const count = 12 + st.world * 2;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * TAU + rand(-0.15, 0.15);
+      const dist = rand(260, 520);
+      spawnAt(pickType(), Math.cos(a) * dist, Math.sin(a) * dist);
+    }
+    shake = 16;
+    Sound.sfx('summon');
+    banner = {
+      text: curLang === 'vi' ? 'KHÔNG GIAN XA LẠ!' : 'STRANGE REALM!',
+      sub: curLang === 'vi' ? 'Tiêu diệt hết quái vật để mở cổng thoát ra ngoài!' : 'Defeat all demons to open the Exit Portal!',
+      life: 4.0
+    };
+  }
+
+  const _origTickV84 = tickV79EnemiesAndPets;
+  tickV79EnemiesAndPets = function(dt) {
+    // Intercept portal touch BEFORE old handler marks objDone = true
+    if (storyMode && storyMode.active && storyMode.mission === 'reach' && !storyMode.objDone && me && !me.dead) {
+      if (!storyMode.inPortalRealm) {
+        const dObj = Math.hypot(me.x - storyMode.objX, me.y - storyMode.objY);
+        if (dObj < 58) {
+          enterStrangePortalRealm();
+        }
+      } else {
+        // Inside Strange Realm: stop normal outside spawning, wait until all enemies are killed
+        spawnT = 99;
+        const aliveMobs = enemies.filter(e => !e.dead && !ETYPES[e.type].ore && !ETYPES[e.type].still).length;
+        storyMode.portalMobsLeft = aliveMobs;
+        if (!storyMode.portalExitOpen && aliveMobs === 0) {
+          storyMode.portalExitOpen = true;
+          storyMode.exitX = 0;
+          storyMode.exitY = -240;
+          Sound.sfx('level');
+          toast(curLang === 'vi' ? 'Đã diệt hết quái! Bước vào Cổng Thoát để rời khỏi đây!' : 'All demons defeated! Enter the Exit Portal to escape!');
+        }
+        if (storyMode.portalExitOpen) {
+          const dExit = Math.hypot(me.x - storyMode.exitX, me.y - storyMode.exitY);
+          if (dExit < 58) {
+            storyMode.objDone = true;
+            storyMode.inPortalRealm = false;
+            storyMode.portalExitOpen = false;
+            if (storyMode.savedMapCfg) storyMode.mapCfg = storyMode.savedMapCfg;
+            // Ensure stage completes cleanly
+            const st = STORY_STAGES.find(x => x.id === storyMode.stageId);
+            if (st && (kills - storyMode.killsAtStart) < st.goalKills) {
+              kills = storyMode.killsAtStart + st.goalKills;
+            }
+            Sound.sfx('level');
+            toast(curLang === 'vi' ? 'Đã thoát khỏi Không Gian Xa Lạ!' : 'Escaped the Strange Realm!');
+          }
+        }
+      }
+    }
+    _origTickV84(dt);
+  };
+
+  // 5. DRAW STRANGE REALM ATMOSPHERE, EXIT PORTAL & IN-GAME STORY MISSION UNDER STAGE NAME
+  const _origDrawStageV84 = drawStage;
+  drawStage = function() {
+    if (storyMode && storyMode.active && me && state !== S.START) {
+      const st = STORY_STAGES.find(x => x.id === storyMode.stageId);
+      if (st) {
+        const mLabel = getStageMissionText(st);
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = '900 13px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(`STAGE ${st.world + 1}-${st.stageInWorld}`, W / 2, 58);
+        ctx.font = '700 11px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#7df9ff';
+        const subLine = storyMode.inPortalRealm
+          ? (storyMode.portalExitOpen
+              ? (curLang === 'vi' ? 'Không Gian Xa Lạ · Bước vào Cổng Thoát!' : 'Strange Realm · Enter Exit Portal!')
+              : (curLang === 'vi' ? `Không Gian Xa Lạ · Còn ${storyMode.portalMobsLeft || 0} quái` : `Strange Realm · ${storyMode.portalMobsLeft || 0} demons left`))
+          : (curLang === 'vi' ? `Nhiệm vụ chính: ${mLabel}` : `Main Mission: ${mLabel}`);
+        ctx.fillText(subLine, W / 2, 74);
+        ctx.restore();
+        return;
+      }
+    }
+    _origDrawStageV84();
+  };
+
+  const _origDrawV84 = drawV79Entities;
+  drawV79Entities = function(S2) {
+    _origDrawV84(S2);
+    if (storyMode && storyMode.active && storyMode.inPortalRealm) {
+      // Strange Realm atmospheric violet vignette
+      ctx.save();
+      const rg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.72);
+      rg.addColorStop(0, 'rgba(90, 20, 160, 0)');
+      rg.addColorStop(1, 'rgba(90, 10, 140, 0.42)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Draw Exit Portal once all demons are cleared
+      if (storyMode.portalExitOpen) {
+        const [ex, ey] = S2(storyMode.exitX, storyMode.exitY);
+        ctx.shadowColor = '#39ff6a'; ctx.shadowBlur = 24;
+        ctx.strokeStyle = '#39ff6a'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(ex, ey, 34 + Math.sin(clock * 7) * 5, 0, TAU); ctx.stroke();
+        ctx.fillStyle = 'rgba(57, 255, 106, 0.35)';
+        ctx.beginPath(); ctx.arc(ex, ey, 22, 0, TAU); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.font = '800 12px ui-monospace, Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#b8ffce';
+        ctx.fillText(curLang === 'vi' ? 'CỔNG THOÁT' : 'EXIT PORTAL', ex, ey - 44);
+      }
+      ctx.restore();
     }
   };
 })();
