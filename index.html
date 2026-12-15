@@ -12261,6 +12261,237 @@ showClasses();
   };
 })();
 
+
+
+// ===== v8.8c FIX STORY100 CODE + NEW ICE & RED FIRE DRAGON SPRITES =====
+(function initV88c() {
+  // 1. Fix STORY100 / FULLSTORY code (storyProg uses .cleared, not .completed)
+  function unlockFullStoryFixed() {
+    prog.worldsOpen = WORLDS.length;
+    storyProg.unlocked = STORY_STAGES.length;
+    storyProg.savedStage = STORY_STAGES.length;
+    if (!storyProg.cleared) storyProg.cleared = {};
+    if (!storyProg.bestScore) storyProg.bestScore = {};
+    for (const st of STORY_STAGES) {
+      storyProg.cleared[st.id] = true;
+      if (!storyProg.bestScore[st.id]) storyProg.bestScore[st.id] = 1000;
+    }
+    saveProg();
+    if (typeof saveStoryProg === 'function') saveStoryProg();
+    checkAch();
+    refreshMetaUI();
+  }
+  const needStoryFix = () => !storyProg.cleared || Object.keys(storyProg.cleared).length < STORY_STAGES.length;
+  CODES.STORY100 = { text: '100% Story Mode completed & all worlds unlocked!', again: needStoryFix, give: unlockFullStoryFixed };
+  CODES.FULLSTORY = { text: '100% Story Mode completed & all worlds unlocked!', again: needStoryFix, give: unlockFullStoryFixed };
+  // Auto-fix if user already redeemed STORY100/FULLSTORY earlier
+  if ((prog.codes && (prog.codes.STORY100 || prog.codes.FULLSTORY)) && needStoryFix()) {
+    unlockFullStoryFixed();
+  }
+
+  // 2. Ice Dragon (Stage 2) matching photo 1: Wyvern with 2 clawed wing-limbs, dorsal spine ridge, horned frilled head, and broad jagged leaf/spade tail fin
+  function drawIceWyvernV88c(g, R) {
+    g.save();
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const edge = '#7fe9ff', bodyDark = '#0b1e33', wingFill = '#102b47', iceHi = '#d8f8ff';
+    g.shadowColor = '#38c8ff'; g.shadowBlur = R * 0.4;
+
+    // Long curved tail ending in broad jagged leaf/spade tail fin
+    g.fillStyle = bodyDark; g.strokeStyle = edge; g.lineWidth = 2.6;
+    g.beginPath();
+    g.moveTo(-R * 0.14, R * 0.35);
+    g.quadraticCurveTo(-R * 0.25, R * 0.95, 0, R * 1.25);
+    g.quadraticCurveTo(R * 0.25, R * 0.95, R * 0.14, R * 0.35);
+    g.closePath(); g.fill(); g.stroke();
+
+    // Jagged leaf-like tail fin at tip
+    g.fillStyle = wingFill;
+    g.beginPath();
+    g.moveTo(0, R * 1.15);
+    g.lineTo(-R * 0.32, R * 1.32);
+    g.lineTo(-R * 0.22, R * 1.48);
+    g.lineTo(-R * 0.36, R * 1.65);
+    g.lineTo(0, R * 1.92);
+    g.lineTo(R * 0.36, R * 1.65);
+    g.lineTo(R * 0.22, R * 1.48);
+    g.lineTo(R * 0.32, R * 1.32);
+    g.closePath(); g.fill(); g.stroke();
+
+    // 2 huge wyvern bat-wings with clawed front-limb thumbs & scalloped webbing
+    for (const s of [-1, 1]) {
+      g.fillStyle = wingFill; g.strokeStyle = edge; g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(s * R * 0.22, -R * 0.18);
+      g.lineTo(s * R * 0.95, -R * 0.65); // wing elbow / front-limb claw joint
+      g.lineTo(s * R * 1.68, -R * 0.95); // outer wingtip
+      g.quadraticCurveTo(s * R * 1.35, -R * 0.35, s * R * 1.48, R * 0.15);
+      g.quadraticCurveTo(s * R * 1.10, -R * 0.05, s * R * 1.12, R * 0.48);
+      g.quadraticCurveTo(s * R * 0.72, R * 0.18, s * R * 0.58, R * 0.55);
+      g.quadraticCurveTo(s * R * 0.35, R * 0.30, s * R * 0.22, R * 0.28);
+      g.closePath(); g.fill(); g.stroke();
+
+      // Wing finger ribs
+      g.strokeStyle = 'rgba(180, 245, 255, 0.72)'; g.lineWidth = 1.8;
+      g.beginPath();
+      g.moveTo(s * R * 0.95, -R * 0.65); g.lineTo(s * R * 1.48, R * 0.15);
+      g.moveTo(s * R * 0.95, -R * 0.65); g.lineTo(s * R * 1.12, R * 0.48);
+      g.moveTo(s * R * 0.95, -R * 0.65); g.lineTo(s * R * 0.58, R * 0.55);
+      g.stroke();
+
+      // Front-limb claws on wing joint (2 front legs/claws)
+      g.strokeStyle = iceHi; g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(s * R * 0.92, -R * 0.62); g.lineTo(s * R * 1.05, -R * 0.88);
+      g.moveTo(s * R * 0.85, -R * 0.58); g.lineTo(s * R * 0.88, -R * 0.86);
+      g.stroke();
+    }
+
+    // Muscular wyvern body
+    g.fillStyle = bodyDark; g.strokeStyle = edge; g.lineWidth = 2.8;
+    g.beginPath(); g.ellipse(0, R * 0.1, R * 0.36, R * 0.58, 0, 0, TAU); g.fill(); g.stroke();
+
+    // Row of jagged dorsal spines along the back
+    g.fillStyle = iceHi;
+    for (let i = -3; i <= 5; i++) {
+      const sy = i * R * 0.14;
+      g.beginPath();
+      g.moveTo(-R * 0.06, sy); g.lineTo(0, sy - R * 0.10); g.lineTo(R * 0.06, sy);
+      g.closePath(); g.fill();
+    }
+
+    // Horned wyvern head with jaw frills
+    g.fillStyle = bodyDark; g.strokeStyle = edge; g.lineWidth = 2.6;
+    g.beginPath();
+    g.moveTo(0, -R * 1.18);
+    g.lineTo(R * 0.28, -R * 0.72);
+    g.lineTo(R * 0.42, -R * 0.42); // jaw frill
+    g.lineTo(R * 0.20, -R * 0.34);
+    g.lineTo(-R * 0.20, -R * 0.34);
+    g.lineTo(-R * 0.42, -R * 0.42);
+    g.lineTo(-R * 0.28, -R * 0.72);
+    g.closePath(); g.fill(); g.stroke();
+
+    // Swept-back horns
+    g.strokeStyle = iceHi; g.lineWidth = 3.2;
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.moveTo(s * R * 0.18, -R * 0.68); g.lineTo(s * R * 0.44, -R * 1.10); g.stroke();
+    }
+
+    // Glowing ice eyes
+    g.fillStyle = '#ffffff'; g.shadowColor = '#7fe9ff'; g.shadowBlur = 10;
+    g.beginPath(); g.arc(-R * 0.13, -R * 0.76, R * 0.075, 0, TAU); g.arc(R * 0.13, -R * 0.76, R * 0.075, 0, TAU); g.fill();
+    g.restore();
+  }
+
+  // 3. Fire Dragon (Stage 3) matching photo 2 in RED: 4-legged classic dragon with huge ribbed red bat wings, golden-orange plated belly, 2 swept-back horns, spiky jaw, and curling arrow-tip tail
+  function drawRedFireDragonV88c(g, R) {
+    g.save();
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const redMain = '#c81d25', redDark = '#5c080d', redEdge = '#ff5a36', bellyGold = '#f4a261', clawBone = '#ffe8c2';
+    g.shadowColor = '#ff3b1a'; g.shadowBlur = R * 0.45;
+
+    // Curling tail with sharp arrow/spade tip
+    g.strokeStyle = redMain; g.lineWidth = 9;
+    g.beginPath();
+    g.moveTo(0, R * 0.45);
+    g.bezierCurveTo(R * 0.75, R * 0.85, R * 0.55, R * 1.55, -R * 0.35, R * 1.45);
+    g.quadraticCurveTo(-R * 0.85, R * 1.35, -R * 0.95, R * 0.95);
+    g.stroke();
+    g.strokeStyle = redEdge; g.lineWidth = 2; g.stroke();
+    // Sharp arrow/spade tip on tail
+    g.fillStyle = redMain; g.strokeStyle = redEdge; g.lineWidth = 2.2;
+    g.beginPath();
+    g.moveTo(-R * 1.15, R * 0.62);
+    g.lineTo(-R * 0.78, R * 0.92);
+    g.lineTo(-R * 0.96, R * 0.98);
+    g.lineTo(-R * 1.06, R * 1.12);
+    g.closePath(); g.fill(); g.stroke();
+
+    // Huge ribbed bat wings (photo 2 style)
+    for (const s of [-1, 1]) {
+      g.fillStyle = redMain; g.strokeStyle = redEdge; g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(s * R * 0.25, -R * 0.15);
+      g.lineTo(s * R * 1.05, -R * 0.85);
+      g.lineTo(s * R * 1.72, -R * 1.12);
+      g.quadraticCurveTo(s * R * 1.48, -R * 0.55, s * R * 1.62, -R * 0.08);
+      g.quadraticCurveTo(s * R * 1.25, -R * 0.12, s * R * 1.32, R * 0.42);
+      g.quadraticCurveTo(s * R * 0.92, R * 0.15, s * R * 0.82, R * 0.62);
+      g.quadraticCurveTo(s * R * 0.48, R * 0.32, s * R * 0.28, R * 0.25);
+      g.closePath(); g.fill(); g.stroke();
+
+      // Wing ribs + bone claw tips
+      g.strokeStyle = redDark; g.lineWidth = 2.2;
+      g.beginPath();
+      g.moveTo(s * R * 1.05, -R * 0.85); g.lineTo(s * R * 1.62, -R * 0.08);
+      g.moveTo(s * R * 1.05, -R * 0.85); g.lineTo(s * R * 1.32, R * 0.42);
+      g.moveTo(s * R * 1.05, -R * 0.85); g.lineTo(s * R * 0.82, R * 0.62);
+      g.stroke();
+      g.fillStyle = clawBone;
+      for (const [tx, ty] of [[1.72, -1.12], [1.62, -0.08], [1.32, 0.42], [0.82, 0.62]]) {
+        g.beginPath(); g.arc(s * R * tx, R * ty, 3, 0, TAU); g.fill();
+      }
+    }
+
+    // 4 clawed legs (2 front, 2 back)
+    g.strokeStyle = redMain; g.lineWidth = 6.5;
+    for (const s of [-1, 1]) {
+      // Front leg
+      g.beginPath(); g.moveTo(s * R * 0.28, -R * 0.22); g.lineTo(s * R * 0.62, -R * 0.45); g.lineTo(s * R * 0.54, -R * 0.66); g.stroke();
+      // Back leg
+      g.beginPath(); g.moveTo(s * R * 0.30, R * 0.34); g.lineTo(s * R * 0.65, R * 0.55); g.lineTo(s * R * 0.56, R * 0.78); g.stroke();
+      // Claws
+      g.fillStyle = clawBone;
+      g.beginPath(); g.arc(s * R * 0.54, -R * 0.68, 3.5, 0, TAU); g.arc(s * R * 0.56, R * 0.80, 3.5, 0, TAU); g.fill();
+    }
+
+    // Body + golden-orange plated belly
+    g.fillStyle = redDark; g.strokeStyle = redEdge; g.lineWidth = 2.8;
+    g.beginPath(); g.ellipse(0, R * 0.08, R * 0.42, R * 0.62, 0, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = bellyGold;
+    g.beginPath(); g.ellipse(0, R * 0.08, R * 0.22, R * 0.46, 0, 0, TAU); g.fill();
+
+    // Long curved neck & red dragon head with spiky jaw
+    g.fillStyle = redMain; g.strokeStyle = redEdge; g.lineWidth = 2.6;
+    g.beginPath();
+    g.moveTo(0, -R * 1.24);
+    g.lineTo(R * 0.32, -R * 0.76);
+    g.lineTo(R * 0.24, -R * 0.38);
+    g.lineTo(-R * 0.24, -R * 0.38);
+    g.lineTo(-R * 0.32, -R * 0.76);
+    g.closePath(); g.fill(); g.stroke();
+
+    // Two long swept-back bone horns
+    g.strokeStyle = clawBone; g.lineWidth = 3.6;
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.moveTo(s * R * 0.16, -R * 0.78); g.quadraticCurveTo(s * R * 0.38, -R * 1.05, s * R * 0.48, -R * 1.38); g.stroke();
+    }
+
+    // Glowing golden eyes
+    g.fillStyle = '#fff3b0'; g.shadowColor = '#ffd54a'; g.shadowBlur = 10;
+    g.beginPath(); g.arc(-R * 0.14, -R * 0.82, R * 0.08, 0, TAU); g.arc(R * 0.14, -R * 0.82, R * 0.08, 0, TAU); g.fill();
+    g.restore();
+  }
+
+  function rebuildDragonSpritesV88c() {
+    for (const [k, fn] of [['dragon_ice', drawIceWyvernV88c], ['dragon_fire', drawRedFireDragonV88c]]) {
+      const t = ETYPES[k];
+      if (!t) continue;
+      const pad = t.r * 2.0, size = Math.ceil((t.r + pad) * 2);
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(size * dpr); c.height = Math.ceil(size * dpr);
+      const g = c.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.translate(size / 2, size / 2);
+      fn(g, t.r);
+      sprites[k] = { c, size };
+    }
+  }
+  const _origBuildV88c = buildSprites;
+  buildSprites = function() { _origBuildV88c(); rebuildDragonSpritesV88c(); };
+  rebuildDragonSpritesV88c();
+})();
+
 </script>
 </body>
 </html>
